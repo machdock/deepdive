@@ -4,6 +4,8 @@ An AI model that sees your Windows screen and uses mouse and keyboard for you. Y
 
 Deepdive is one small file for Windows 10 and 11. There is no installer. Put `Deepdive.exe` in a folder of its own and start it. Its settings are stored next to it, so it also runs from a USB stick.
 
+Website: https://machdock.github.io/deepdive/
+
 > Deepdive controls your real mouse and keyboard. Read the part about safety before you use it.
 
 ## Choose who answers
@@ -65,6 +67,7 @@ The second line adds the icon and is optional. `cargo test --release` runs the t
 
 - Windows only, and only the main screen.
 - OpenAI, OpenRouter and Local have so far only been tested against a test server. They have not yet been tested with real keys or real models, so expect rough edges there. Claude and Gemini were tested for real.
+- Stopping by moving the mouse and by pressing Esc twice was tested by hand in the build before this one, and not yet again in this release.
 - A model can click wrong. Do not let it work unwatched on things that matter.
 
 ## License

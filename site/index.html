@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deepdive for Windows</title>
+<meta name="description" content="Tell Deepdive what you need. It moves the mouse, clicks and types on your Windows PC. Free and open source.">
+<link rel="canonical" href="https://machdock.github.io/deepdive/">
+<meta property="og:url" content="https://machdock.github.io/deepdive/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Deepdive for Windows">
+<meta property="og:description" content="Tell it what you need. It moves the mouse, clicks and types on your Windows PC.">
+<meta property="og:image" content="https://machdock.github.io/deepdive/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#d9f3fa">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="water.js" defer></script>
+<script src="text.js" defer></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<canvas id="water" aria-hidden="true"></canvas>
+
+<header id="bar">
+  <a class="brand" href="#top"><img src="img/icon.svg" width="34" height="34" alt="">Deepdive</a>
+  <div class="bar-right">
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" data-lang="de" lang="de" aria-label="Deutsch">DE</button></div>
+    <a data-repo href="#end">GitHub</a>
+  </div>
+</header>
+
+<svg id="cursor" viewBox="-4 -4 64 64" aria-hidden="true">
+  <g class="trail"><circle cx="38" cy="38" r="4"/><circle cx="44" cy="42" r="2.5"/><circle cx="41" cy="47" r="3.2"/><circle cx="49" cy="48" r="2"/><circle cx="46" cy="53" r="2.8"/></g>
+  <use href="#pointer"/>
+</svg>
+
+<main>
+<section class="hero" id="top">
+  <h1 class="wet" id="h1"><span data-t="h1a">Dive</span><span data-t="h1b">in.</span></h1>
+  <div class="intro">
+    <p data-t="intro">Tell Deepdive what you need. It clicks and types on your Windows PC.</p>
+    <p class="buttons"><a class="btn" data-dl href="#end" data-t="dl">Download for Windows</a></p>
+  </div>
+</section>
+
+<section class="demo" id="demo" aria-hidden="true">
+  <div class="badge" id="badge"><span class="glow"><svg viewBox="-4 -4 64 64"><use href="#pointer"/></svg></span><b id="status">Ready</b><i class="stop"></i></div>
+  <div class="talk"><p class="heard" id="heard"></p><p class="answer" id="answer" data-t="answer">The Tern 2 costs 79 francs and has the best rating.</p></div>
+  <div class="win shop" id="shop">
+    <div class="shop-top"><b data-t="shop">Harbour Audio</b><span class="search" id="search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><em id="typed"></em><i class="caret"></i></span></div>
+    <div class="filters"><span data-t="f1">All</span><span id="filter" data-t="f2">Under 100</span><span data-t="f3">Wireless</span></div>
+    <div class="goods" id="goods"><div class="start" id="start"><svg viewBox="0 0 80 70"><use href="#phones"/></svg></div></div>
+  </div>
+</section>
+
+<section class="film" id="video">
+  <div class="frame" id="frame"><button type="button" id="play"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13q0 1.5 1.3.7l10-6.4q1-.8 0-1.5l-10-6.5Q8 4 8 5.5Z"/></svg></span><span id="play-t"></span></button></div>
+</section>
+
+<section class="points" id="points">
+  <div><h2 data-t="p1">Say it.</h2><p data-t="p1p">Talk or type in your own words. Deepdive uses the programs you already have.</p></div>
+  <div><h2 data-t="p2">Your model.</h2><p data-t="p2p">Claude, OpenAI, Gemini, OpenRouter, or a model on your own PC that can see images.</p></div>
+  <div><h2 data-t="p3">Private stays private.</h2><p data-t="p3p">Password managers and the apps on your list are blacked out before a screenshot leaves your PC.</p></div>
+  <div><h2 data-t="p4">You are in charge.</h2><p data-t="p4p">It asks before it sends, buys or deletes. Move the mouse and it stops.</p></div>
+</section>
+
+<section class="end" id="end">
+  <h2 class="wet" id="h2"><span data-t="end1">Your</span><span data-t="end2">turn.</span></h2>
+  <p class="buttons"><a class="btn" data-dl href="#end" data-t="dl">Download for Windows</a><a class="btn line" data-repo href="#end" data-t="code">Read the code</a></p>
+  <p data-t="one">One file, about 1.6 MB, nothing to install. Windows 10 and 11. To talk you need a Gemini key, or the 150 MB extra for German.</p>
+  <footer data-t="foot">Free and open source, written in Rust. It can make mistakes, so stay close when it matters.</footer>
+</section>
+</main>
+<p id="toast" role="status"></p>
+<svg class="defs" aria-hidden="true"><symbol id="pointer" viewBox="-4 -4 64 64" overflow="visible"><path d="M3.500 3.500Q2 0 5.600 1.300L52 19.500q3.600 1.700 0 3.300L32.500 29.500Q30.500 30.300 29.700 32.300L22.500 52q-1.600 3.500-3.300 0Z" fill="#ffd21f" stroke="#04131c" stroke-width="3.500" stroke-linejoin="round"/></symbol>
+<symbol id="phones" viewBox="0 0 80 70"><path d="M14 44V36a26 26 0 0 1 52 0v8" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><rect x="6" y="38" width="17" height="27" rx="8" fill="currentColor"/><rect x="57" y="38" width="17" height="27" rx="8" fill="currentColor"/></symbol></svg>
+</body>
+</html>
