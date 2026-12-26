@@ -64,7 +64,7 @@ The second line adds the icon and is optional. `cargo test --release` runs the t
 ## Limits
 
 - Windows only, and only the main screen.
-- OpenAI, OpenRouter and Local were tested against a test server, not yet with every real model.
+- OpenAI, OpenRouter and Local have so far only been tested against a test server. They have not yet been tested with real keys or real models, so expect rough edges there. Claude and Gemini were tested for real.
 - A model can click wrong. Do not let it work unwatched on things that matter.
 
 ## License
