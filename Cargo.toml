@@ -1,0 +1,17 @@
+[package]
+name = "deepdive"
+version = "0.1.0"
+edition = "2021"
+description = "An AI sees your Windows screen and works mouse and keyboard for you, with you always in charge"
+license = "MIT"
+
+[dependencies]
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+
+[profile.dev]
+debug = false
+incremental = false
