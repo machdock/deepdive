@@ -1,4 +1,4 @@
-# Puts the folder "site" on GitHub Pages. Set Settings > Pages > Source to "GitHub Actions" once.
+# Puts the folder "site" on GitHub Pages. In Settings > Pages the source must be "GitHub Actions".
 name: website
 on:
   push:
