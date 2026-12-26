@@ -19,7 +19,7 @@
     words.forEach(e => e.innerHTML = (l === 'de' && C.de.page[e.dataset.t]) || english[e.dataset.t]);
     $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l));
     $('#heard').innerHTML = L.say.split(' ').map(w => `<span>${w}</span>`).join(' ');
-    $('#play-t').textContent = C.video ? L.play : L.soon;
+    if ($('#play-t')) $('#play-t').textContent = C.video ? L.play : L.soon;   // gone once the video plays
     status = null; wet(); frame();
   }
   const wet = () => sea.titles.forEach(t => t.draw());
