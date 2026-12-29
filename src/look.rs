@@ -11,6 +11,15 @@ pub const TOP: f32 = 86.0;
 pub const TINTS: [[u32; 3]; 3] = [[0xD4EEFF, 0x4FB6FF, 0x1478F0], [0xE9DEFF, 0xA57EFF, 0x6C3CF0], [0xDDDDE2, 0xA9A9B2, 0x85858F]];
 const PILL: u32 = 0xECF3F5F8;
 const PILL_INK: u32 = 0xFF26282C;
+/// The usual look: plain black and white, flat, no glass. The first look with the cloud and the glass comes back when the
+/// program's file has v1 in its name.
+pub static V2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn v2() -> bool { V2.load(std::sync::atomic::Ordering::SeqCst) }
+/// Looks at the name of the program once, at the start.
+pub fn choose() {
+    let named = std::env::current_exe().ok().and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_lowercase())).is_some_and(|n| n.contains("v1"));
+    V2.store(!named && !std::env::var("DEEPDIVE_UI").is_ok_and(|v| v == "1"), std::sync::atomic::Ordering::SeqCst);
+}
 const BLUE: u32 = 0xFF0A6FE8;
 /// Who can answer, in the order of the switch.
 pub const BRAINS: [&str; 5] = ["Claude", "OpenAI", "Gemini", "OpenRouter", "Local"];
@@ -61,11 +70,36 @@ pub struct View {
     /// From 0 to 1 while the cloud appears, and how much color it has.
     pub birth: f32, pub lively: f32,
     pub hot: Option<Act>,
+    /// The plain look.
+    pub v2: bool,
     pub hits: Vec<([f32; 4], Act)>,
     /// Where the pill was drawn last.
     pub pill: [f32; 4],
 }
-struct Skin { panel: u32, edge: u32, ink: u32, soft: u32, bubble: u32, field: u32, rim: u32, chip: u32 }
+/// `lead` is the color of what the user says and sends, `over` the ink on it and on a chosen place of a switch.
+struct Skin { panel: u32, edge: u32, ink: u32, soft: u32, bubble: u32, field: u32, rim: u32, chip: u32, lead: u32, over: u32, v2: bool }
+impl Skin {
+    /// A button with words on it.
+    fn button(&self, c: &Canvas, b: [f32; 4], hot: bool, round: f32) {
+        if !self.v2 { return c.fill(if hot { self.rim } else { self.bubble }, b, round) }
+        if hot { c.fill(self.bubble, b, b[3] / 2.0); }
+        c.frame(self.rim, [b[0] + 0.5, b[1] + 0.5, b[2] - 1.0, b[3] - 1.0], b[3] / 2.0, 1.0);
+    }
+    /// The bed of a switch with several places.
+    fn bed(&self, c: &Canvas, r: [f32; 4]) {
+        if self.v2 { c.frame(self.rim, [r[0] + 0.5, r[1] + 0.5, r[2] - 1.0, r[3] - 1.0], r[3] / 2.0, 1.0) } else { c.fill(self.bubble, r, 9.0) }
+    }
+    /// The chosen place of a switch. Gives the ink for its words.
+    fn chosen(&self, c: &Canvas, b: [f32; 4], warn: bool) -> u32 {
+        if self.v2 {
+            c.fill(if warn { 0xFFE0882E } else { self.chip }, [b[0] + 3.0, b[1] + 3.0, b[2] - 6.0, b[3] - 6.0], (b[3] - 6.0) / 2.0);
+            return if warn { 0xFFFFFFFF } else { self.over }
+        }
+        c.fill(0x18000000, [b[0] + 2.0, b[1] + 3.0, b[2] - 4.0, 26.0], 7.5);
+        c.fill(if warn { 0xFFE0882E } else { self.chip }, [b[0] + 2.0, b[1] + 2.0, b[2] - 4.0, 26.0], 7.5);
+        if warn { 0xFFFFFFFF } else { self.ink }
+    }
+}
 
 fn alpha(c: u32, a: f32) -> u32 { (((c >> 24) as f32 * a.clamp(0.0, 1.0)) as u32) << 24 | c & 0xFFFFFF }
 fn middle(c: &Canvas, ink: u32, r: [f32; 4], size: f32, bold: bool, t: &str) {
@@ -74,29 +108,30 @@ fn middle(c: &Canvas, ink: u32, r: [f32; 4], size: f32, bold: bool, t: &str) {
 }
 /// The cloud with its pill, as Deepdive shows itself at the top of the screen. `cx` is the middle, `top` the upper end.
 /// Gives back where the pill and its stop button are.
-pub fn badge(c: &Canvas, cx: f32, top: f32, text: &str, tint: usize, lively: f32, t: f32, shimmer: bool, birth: f32) -> ([f32; 4], [f32; 4]) {
+pub fn badge(c: &Canvas, cx: f32, top: f32, text: &str, tint: usize, lively: f32, t: f32, shimmer: bool, birth: f32, v2: bool) -> ([f32; 4], [f32; 4]) {
+    let (back, ink, band, knob, mark) = if v2 { (0xF2101012, 0xFFFFFFFF, 0xFF85858C, 0xFFFFFFFF, 0xFF000000) } else { (PILL, PILL_INK, 0xFFA4A9B1, 0xFF000000, 0xFFFFFFFF) };
     let (pill, stop) = pill_at(c, cx, top, text);
     let grow = 1.0 - (1.0 - birth.clamp(0.0, 1.0)).powi(3);
     let a = ((birth - 0.55) / 0.45).clamp(0.0, 1.0);
     if a > 0.0 {
         let [x, y, w, h] = pill;
         for i in 0..4 { c.fill(alpha(0x0C000000, a), [x - i as f32, y + 1.0, w + 2.0 * i as f32, h + i as f32], h / 2.0 + i as f32); }
-        c.fill(alpha(PILL, a), pill, h / 2.0);
-        c.frame(alpha(0x50FFFFFF, a), [x + 0.5, y + 0.5, w - 1.0, h - 1.0], h / 2.0, 1.0);
+        c.fill(alpha(back, a), pill, h / 2.0);
+        c.frame(alpha(if v2 { 0x38FFFFFF } else { 0x50FFFFFF }, a), [x + 0.5, y + 0.5, w - 1.0, h - 1.0], h / 2.0, 1.0);
         let (tw, th) = c.text(0, [0.0, 0.0, 900.0, 40.0], 11.5, true, text);
         let at = [x + 11.0, y + (h - th) / 2.0, tw + 6.0, th + 2.0];
-        c.text(alpha(PILL_INK, a), at, 11.5, true, text);
+        c.text(alpha(ink, a), at, 11.5, true, text);
         if shimmer {
             // A lighter band runs over the words while something is going on.
             c.clip(Some([x + (t * 1.6 % 1.0) * (tw + 60.0) - 20.0, y, 24.0, h]));
-            c.text(alpha(0xFFA4A9B1, a), at, 11.5, true, text);
+            c.text(alpha(band, a), at, 11.5, true, text);
             c.clip(None);
         }
         let (sx, sy) = (stop[0] + stop[2] / 2.0, stop[1] + stop[3] / 2.0);
-        c.disc(alpha(0xFF000000, a), sx, sy, 7.5);
-        c.fill(alpha(0xFFFFFFFF, a), [sx - 2.8, sy - 2.8, 5.6, 5.6], 1.4);
+        c.disc(alpha(knob, a), sx, sy, 7.5);
+        c.fill(alpha(mark, a), [sx - 2.8, sy - 2.8, 5.6, 5.6], 1.4);
     }
-    if grow > 0.02 { c.cloud(cx, top + 25.0, 25.0 * grow, TINTS[tint.min(2)], lively, t); }
+    if grow > 0.02 { if v2 { c.orb(cx, top + 25.0, 25.0 * grow, TINTS[tint.min(2)], lively, t) } else { c.cloud(cx, top + 25.0, 25.0 * grow, TINTS[tint.min(2)], lively, t) } }
     (pill, stop)
 }
 fn pill_at(c: &Canvas, cx: f32, top: f32, text: &str) -> ([f32; 4], [f32; 4]) {
@@ -119,10 +154,12 @@ pub fn euros(v: f64) -> String { format!("≈ ${:.2}", v) }
 
 impl View {
     fn skin(&self) -> Skin {
-        if self.glass && self.dark { Skin { panel: 0x8C16161A, edge: 0x00FFFFFF, ink: 0xFFFFFFFF, soft: 0xFFD2D2D8, bubble: 0x38FFFFFF, field: 0xFF2B2B2E, rim: 0x50FFFFFF, chip: 0x60FFFFFF } }
-        else if self.glass { Skin { panel: 0x80FAFAFC, edge: 0x00000000, ink: 0xFF101012, soft: 0xFF3C3C42, bubble: 0x90FFFFFF, field: 0xFFFFFFFF, rim: 0x30000000, chip: 0xF0FFFFFF } }
-        else if self.dark { Skin { panel: 0xFA1E1E20, edge: 0x38FFFFFF, ink: 0xFFF5F5F7, soft: 0xFFA6A6AC, bubble: 0xFF38383B, field: 0xFF2B2B2E, rim: 0xFF48484C, chip: 0xFF5A5A5F } }
-        else { Skin { panel: 0xFAF6F6F8, edge: 0x30000000, ink: 0xFF1D1D1F, soft: 0xFF66666B, bubble: 0xFFE6E6EA, field: 0xFFFFFFFF, rim: 0xFFD2D2D7, chip: 0xFFFFFFFF } }
+        if self.v2 && self.dark { return Skin { panel: 0xFC121214, edge: 0x26FFFFFF, ink: 0xFFF3F3F3, soft: 0xFF8E8E93, bubble: 0xFF26262A, field: 0xFF1D1D20, rim: 0xFF333338, chip: 0xFFF3F3F3, lead: 0xFFF3F3F3, over: 0xFF0D0D0D, v2: true } }
+        if self.v2 { return Skin { panel: 0xFCFFFFFF, edge: 0x1C000000, ink: 0xFF0D0D0D, soft: 0xFF6E6E73, bubble: 0xFFF1F1F2, field: 0xFFF6F6F7, rim: 0xFFE3E3E6, chip: 0xFF0D0D0D, lead: 0xFF0D0D0D, over: 0xFFFFFFFF, v2: true } }
+        if self.glass && self.dark { Skin { panel: 0x8C16161A, edge: 0x00FFFFFF, ink: 0xFFFFFFFF, soft: 0xFFD2D2D8, bubble: 0x38FFFFFF, field: 0xFF2B2B2E, rim: 0x50FFFFFF, chip: 0x60FFFFFF, lead: BLUE, over: 0xFFFFFFFF, v2: false } }
+        else if self.glass { Skin { panel: 0x80FAFAFC, edge: 0x00000000, ink: 0xFF101012, soft: 0xFF3C3C42, bubble: 0x90FFFFFF, field: 0xFFFFFFFF, rim: 0x30000000, chip: 0xF0FFFFFF, lead: BLUE, over: 0xFFFFFFFF, v2: false } }
+        else if self.dark { Skin { panel: 0xFA1E1E20, edge: 0x38FFFFFF, ink: 0xFFF5F5F7, soft: 0xFFA6A6AC, bubble: 0xFF38383B, field: 0xFF2B2B2E, rim: 0xFF48484C, chip: 0xFF5A5A5F, lead: BLUE, over: 0xFFFFFFFF, v2: false } }
+        else { Skin { panel: 0xFAF6F6F8, edge: 0x30000000, ink: 0xFF1D1D1F, soft: 0xFF66666B, bubble: 0xFFE6E6EA, field: 0xFFFFFFFF, rim: 0xFFD2D2D7, chip: 0xFFFFFFFF, lead: BLUE, over: 0xFFFFFFFF, v2: false } }
     }
     pub fn field_colors(&self) -> [u32; 3] { let s = self.skin(); [s.field, s.ink, s.soft] }
     /// The card below the cloud. It has no height while it is closed.
@@ -209,9 +246,10 @@ impl View {
         let c = d.canvas();
         c.clear(0);
         c.zoom(k);
-        if card[3] > 2.0 * Self::ROUND {
-            c.replace(s.panel, card, Self::ROUND);
-            c.frame(s.edge, [card[0] + 0.5, card[1] + 0.5, W - 1.0, card[3] - 1.0], Self::ROUND, 1.0);
+        let round = if s.v2 { 30.0 } else { Self::ROUND };
+        if card[3] > 2.0 * round {
+            c.replace(s.panel, card, round);
+            c.frame(s.edge, [card[0] + 0.5, card[1] + 0.5, W - 1.0, card[3] - 1.0], round, 1.0);
         }
         if o >= 1.0 {
             self.corner(&c, &s);
@@ -233,7 +271,8 @@ impl View {
             c.text(ink, [b[0] + 20.0, b[1] + 10.0, w + 6.0, h + 4.0], size, false, t);
             b[3] + 8.0
         };
-        if !self.live.trim().is_empty() { y += bubble(y, PILL, PILL_INK, 14.0, &tail(&self.live, 130)); }
+        let (back, ink) = if self.v2 { (0xE8FFFFFF, 0xFF0D0D0D) } else { (PILL, PILL_INK) };
+        if !self.live.trim().is_empty() { y += bubble(y, back, ink, 14.0, &tail(&self.live, 130)); }
         if let (true, Some((who, t))) = (self.cap, self.says.last()) {
             if *who != Who::User && !t.trim().is_empty() && t.trim() != "." { bubble(y, 0xF4000000, 0xFFFFFFFF, 15.5, &format!("{}{}", tail(t, 190), if self.busy && *who == Who::Claude { " ●" } else { "" })); }
         }
@@ -248,10 +287,10 @@ impl View {
             else { c.strokes(ink, 1.5, &[[x - 4.5, y], [x + 4.5, y]]); }
             self.hits.push(([x - 13.0, y - 13.0, 26.0, 26.0], a));
         }
-        c.text(s.soft, [PAD + 20.0, PAD + TOP + 13.0, 200.0, 22.0], 12.5, true, concat!("", name!(), ""));
+        c.text(if s.v2 { s.ink } else { s.soft }, [if s.v2 { PAD + 24.0 } else { PAD + 20.0 }, PAD + TOP + 13.0, 200.0, 22.0], 12.5, true, concat!("", name!(), ""));
         // The language of the window: a click takes the next one.
         let b = [PAD + W - 26.0 - 2.0 * 28.0 - 22.0, PAD + TOP + 11.0, 34.0, 22.0];
-        c.fill(if self.hot == Some(Act::Lang) { s.rim } else { s.bubble }, b, 11.0);
+        s.button(c, b, self.hot == Some(Act::Lang), 11.0);
         middle(c, s.ink, b, 11.0, true, crate::lang::CODES[crate::lang::now()]);
         self.hits.push((b, Act::Lang));
     }
@@ -263,16 +302,17 @@ impl View {
     pub fn paint_orb(&self, d: &mut Dib, k: f32, t: f32) {
         let c = d.canvas();
         c.zoom(k);
-        badge(&c, PAD + W / 2.0, PAD, &self.status(), self.tint(), self.lively, t, self.busy && self.told < 2, self.birth);
+        badge(&c, PAD + W / 2.0, PAD, &self.status(), self.tint(), self.lively, t, self.busy && self.told < 2, self.birth, self.v2);
     }
     fn empty(&self) -> bool { self.open >= 1.0 && !self.keying && !self.crediting && !self.modeling && self.live.is_empty() && self.says.iter().all(|m| m.0 == Who::Note) }
     fn round(&mut self, c: &Canvas, s: &Skin, x: f32, y: f32, act: Act) {
         let r = 16.0;
         let hot = self.hot == Some(act);
-        let on = match act { Act::Send => Some(BLUE), Act::Stop => Some(0xFF000000), Act::Mic if self.mic == Mic::On => Some(BLUE), Act::Mic if self.mic == Mic::Muted => Some(0xFF76767C), _ => None };
-        c.disc(on.unwrap_or(s.bubble), x, y, r);
-        if hot { c.disc(if self.dark { 0x24FFFFFF } else { 0x18000000 }, x, y, r); }
-        let ink = if on.is_some() { 0xFFFFFFFF } else { s.ink };
+        let on = match act { Act::Send => Some(s.lead), Act::Stop => Some(if s.v2 { s.lead } else { 0xFF000000 }), Act::Mic if self.mic == Mic::On => Some(s.lead), Act::Mic if self.mic == Mic::Muted => Some(0xFF76767C), _ => None };
+        // In the plain look a button that is off is only its sign.
+        if on.is_some() || !s.v2 { c.disc(on.unwrap_or(s.bubble), x, y, r); }
+        if hot { c.disc(if self.dark != (s.v2 && on.is_some()) { 0x24FFFFFF } else { 0x18000000 }, x, y, r); }
+        let ink = match on { Some(c) if c == s.lead => s.over, Some(_) => 0xFFFFFFFF, None => s.ink };
         match act {
             Act::Send => { c.strokes(ink, 2.2, &[[x, y + 6.0], [x, y - 6.0]]); c.strokes(ink, 2.2, &[[x - 5.0, y - 1.0], [x, y - 6.0], [x + 5.0, y - 1.0]]); }
             Act::Stop => c.fill(ink, [x - 5.0, y - 5.0, 10.0, 10.0], 2.0),
@@ -297,7 +337,7 @@ impl View {
         all.push((t("Abbrechen"), Act::KeyEnd));
         for (i, (name, a)) in all.into_iter().enumerate() {
             let b = [PAD + 80.0, PAD + 326.0 + i as f32 * 44.0, W - 160.0, 36.0];
-            c.fill(if self.hot == Some(a) { s.rim } else { s.bubble }, b, 18.0);
+            s.button(c, b, self.hot == Some(a), 18.0);
             middle(c, s.ink, b, 13.0, false, name);
             self.hits.push((b, a));
         }
@@ -312,7 +352,7 @@ impl View {
         c.text(s.soft, [PAD + 44.0, PAD + 216.0, W - 88.0, 150.0], 13.0, false, text);
         for (i, (name, a)) in [(t("Modelle ansehen"), Act::ModelPage), (t("Fertig"), Act::ModelEnd)].into_iter().enumerate() {
             let b = [PAD + 80.0, PAD + 370.0 + i as f32 * 44.0, W - 160.0, 36.0];
-            c.fill(if self.hot == Some(a) { s.rim } else { s.bubble }, b, 18.0);
+            s.button(c, b, self.hot == Some(a), 18.0);
             middle(c, s.ink, b, 13.0, false, name);
             self.hits.push((b, a));
         }
@@ -325,7 +365,7 @@ impl View {
         c.text(s.soft, [PAD + 44.0, PAD + 222.0, W - 88.0, 140.0], 13.0, false, text);
         for (i, (name, a)) in [(t("Genauen Stand bei Google ansehen"), Act::Bill), (t("Fertig"), Act::CreditEnd)].into_iter().enumerate() {
             let b = [PAD + 80.0, PAD + 370.0 + i as f32 * 44.0, W - 160.0, 36.0];
-            c.fill(if self.hot == Some(a) { s.rim } else { s.bubble }, b, 18.0);
+            s.button(c, b, self.hot == Some(a), 18.0);
             middle(c, s.ink, b, 13.0, false, name);
             self.hits.push((b, a));
         }
@@ -340,7 +380,7 @@ impl View {
             middle(c, s.soft, [PAD, PAD + 222.0, W, 22.0], 13.0, false, t("Schreib es, oder klick aufs Mikrofon und rede los."));
             for (i, idea) in IDEAS.iter().enumerate() {
                 let b = [PAD + 50.0, PAD + 282.0 + i as f32 * 44.0, W - 100.0, 36.0];
-                c.fill(if self.hot == Some(Act::Idea(i)) { s.rim } else { s.bubble }, b, 18.0);
+                s.button(c, b, self.hot == Some(Act::Idea(i)), 18.0);
                 middle(c, s.ink, b, 13.0, false, t(idea));
                 self.hits.push((b, Act::Idea(i)));
             }
@@ -364,7 +404,7 @@ impl View {
         if !self.live.is_empty() {
             let (w, h) = c.text(0, [0.0, 0.0, W - 120.0, 900.0], 14.0, false, &self.live);
             b -= h + 26.0;
-            c.fill(alpha(BLUE, 0.35), [PAD + W - 18.0 - w - 24.0, b, w + 24.0, h + 16.0], 16.0);
+            c.fill(if s.v2 { alpha(s.bubble, 0.6) } else { alpha(BLUE, 0.35) }, [PAD + W - 18.0 - w - 24.0, b, w + 24.0, h + 16.0], 16.0);
             c.text(s.ink, [PAD + W - 18.0 - w - 12.0, b + 8.0, w + 4.0, h + 4.0], 14.0, false, &self.live);
         }
         for ((who, t), (_, h, w)) in self.says.iter().zip(&self.sizes).rev() {
@@ -375,8 +415,10 @@ impl View {
                 Who::Note => { c.text(s.soft, [PAD + (W - w) / 2.0, b, w + 4.0, h + 4.0], 12.0, false, t); }
                 _ => {
                     let x = if *who == Who::User { PAD + W - 18.0 - w - 24.0 } else { PAD + 18.0 };
-                    c.fill(if *who == Who::User { BLUE } else { s.bubble }, [x, b, w + 24.0, *h], 16.0f32.min(h / 2.0));
-                    c.text(if *who == Who::User { 0xFFFFFFFF } else { s.ink }, [x + 12.0, b + 8.0, w + 4.0, h - 6.0], 14.0, false, t);
+                    // In the plain look only the user's words sit in a bubble. The answers are plain text.
+                    if s.v2 { if *who == Who::User { c.fill(s.bubble, [x, b, w + 24.0, *h], 18.0f32.min(h / 2.0)); } }
+                    else { c.fill(if *who == Who::User { BLUE } else { s.bubble }, [x, b, w + 24.0, *h], 16.0f32.min(h / 2.0)); }
+                    c.text(if *who == Who::User && !s.v2 { 0xFFFFFFFF } else { s.ink }, [x + if s.v2 && *who != Who::User { 6.0 } else { 12.0 }, b + 8.0, w + 4.0, h - 6.0], 14.0, false, t);
                 }
             }
         }
@@ -386,50 +428,44 @@ impl View {
         let y = PAD + FULL - 184.0;
         if self.login {
             let b = [PAD + 16.0, y - 46.0, W - 32.0, 36.0];
-            c.fill(BLUE, b, 10.0);
-            middle(c, 0xFFFFFFFF, b, 14.0, true, t("Bei Claude anmelden"));
+            c.fill(s.lead, b, if s.v2 { 18.0 } else { 10.0 });
+            middle(c, s.over, b, 14.0, true, t("Bei Claude anmelden"));
             self.hits.push((b, Act::Login));
         }
         c.fill(s.field, [PAD + 16.0, y, W - 32.0, 52.0], 26.0);
-        c.frame(s.rim, [PAD + 16.0, y, W - 32.0, 52.0], 26.0, 1.0);
+        if !s.v2 { c.frame(s.rim, [PAD + 16.0, y, W - 32.0, 52.0], 26.0, 1.0); }
         self.round(c, s, PAD + W - 42.0, y + 26.0, if self.busy { Act::Stop } else { Act::Send });
         self.round(c, s, PAD + W - 80.0, y + 26.0, Act::Mic);
         // Who answers: one switch with five places over the whole width.
         let (x, y, w) = (PAD + 16.0, PAD + FULL - 118.0, (W - 32.0) / 5.0);
-        c.fill(s.bubble, [x, y, w * 5.0, 30.0], 9.0);
+        s.bed(c, [x, y, w * 5.0, 30.0]);
         for (i, name) in BRAINS.into_iter().enumerate() {
             let (b, on, a) = ([x + i as f32 * w, y, w, 30.0], self.brain == i, Act::Brain(i));
-            if on {
-                c.fill(0x18000000, [b[0] + 2.0, b[1] + 3.0, w - 4.0, 26.0], 7.5);
-                c.fill(s.chip, [b[0] + 2.0, b[1] + 2.0, w - 4.0, 26.0], 7.5);
-            }
-            middle(c, if on || self.hot == Some(a) { s.ink } else { s.soft }, b, 12.0, on, name);
+            let ink = if on { s.chosen(c, b, false) } else if self.hot == Some(a) { s.ink } else { s.soft };
+            middle(c, ink, b, 12.0, on, name);
             self.hits.push((b, a));
         }
         // Claude's speed, as one switch with three places. Gemini has only one, so there it says where the sound goes.
         // Whether a question comes before each new program is used.
         let (x, y, w) = (PAD + 16.0, PAD + FULL - 46.0, 126.0);
-        c.fill(s.bubble, [x, y, w * 2.0, 30.0], 9.0);
+        s.bed(c, [x, y, w * 2.0, 30.0]);
         for (i, name) in [t("Erst fragen"), t("Vollzugriff")].into_iter().enumerate() {
             let (b, on, a) = ([x + i as f32 * w, y, w, 30.0], self.full == (i == 1), Act::Access(i == 1));
-            if on {
-                c.fill(0x18000000, [b[0] + 2.0, b[1] + 3.0, w - 4.0, 26.0], 7.5);
-                c.fill(if i == 1 { 0xFFE0882E } else { s.chip }, [b[0] + 2.0, b[1] + 2.0, w - 4.0, 26.0], 7.5);
-            }
-            middle(c, if on && i == 1 { 0xFFFFFFFF } else if on || self.hot == Some(a) { s.ink } else { s.soft }, b, 12.5, on, name);
+            let ink = if on { s.chosen(c, b, i == 1) } else if self.hot == Some(a) { s.ink } else { s.soft };
+            middle(c, ink, b, 12.5, on, name);
             self.hits.push((b, a));
         }
         // Reading aloud, to the right of it.
         let (vx, vy) = (PAD + W - 16.0, y);
-        c.fill(if self.voice { 0xFF2FB350 } else { if self.dark { 0xFF5A5A5F } else { 0xFFB9B9BF } }, [vx - 40.0, vy + 4.0, 38.0, 22.0], 11.0);
-        c.disc(0xFFFFFFFF, if self.voice { vx - 13.0 } else { vx - 29.0 }, vy + 15.0, 9.0);
+        c.fill(if self.voice { if s.v2 { s.lead } else { 0xFF2FB350 } } else { if self.dark { 0xFF5A5A5F } else { 0xFFB9B9BF } }, [vx - 40.0, vy + 4.0, 38.0, 22.0], 11.0);
+        c.disc(if s.v2 && self.voice { s.over } else { 0xFFFFFFFF }, if self.voice { vx - 13.0 } else { vx - 29.0 }, vy + 15.0, 9.0);
         let tw = c.text(0, [0.0, 0.0, 200.0, 40.0], 12.5, false, t("Vorlesen")).0;
         c.text(s.ink, [vx - 48.0 - tw, vy + 6.0, tw + 6.0, 20.0], 12.5, false, t("Vorlesen"));
         self.hits.push(([vx - 48.0 - tw, vy, tw + 48.0, 30.0], Act::Voice));
         // The row between: what belongs to the chosen brain.
         let (x, y, w) = (PAD + 16.0, PAD + FULL - 82.0, 84.0);
         let button = |me: &mut View, b: [f32; 4], a: Act, name: &str| {
-            c.fill(if me.hot == Some(a) { s.rim } else { s.bubble }, b, 9.0);
+            s.button(c, b, me.hot == Some(a), 9.0);
             let mut shown: String = name.into();
             while shown.chars().count() > 4 && c.text(0, [0.0, 0.0, 900.0, 40.0], 12.5, false, &shown).0 > b[2] - 14.0 { shown = shown.chars().take(shown.chars().count() - 2).collect::<String>() + "…"; }
             middle(c, s.ink, b, 12.5, false, &shown);
@@ -438,14 +474,11 @@ impl View {
         match self.brain {
             0 => {
                 // Claude's speed, as one switch with three places.
-                c.fill(s.bubble, [x, y, w * 3.0, 30.0], 9.0);
+                s.bed(c, [x, y, w * 3.0, 30.0]);
                 for (i, name) in SPEEDS.iter().enumerate() {
                     let b = [x + i as f32 * w, y, w, 30.0];
-                    if self.speed == i {
-                        c.fill(0x18000000, [b[0] + 2.0, b[1] + 3.0, w - 4.0, 26.0], 7.5);
-                        c.fill(s.chip, [b[0] + 2.0, b[1] + 2.0, w - 4.0, 26.0], 7.5);
-                    }
-                    middle(c, if self.speed == i || self.hot == Some(Act::Speed(i)) { s.ink } else { s.soft }, b, 12.5, self.speed == i, t(name));
+                    let ink = if self.speed == i { s.chosen(c, b, false) } else if self.hot == Some(Act::Speed(i)) { s.ink } else { s.soft };
+                    middle(c, ink, b, 12.5, self.speed == i, t(name));
                     self.hits.push((b, Act::Speed(i)));
                 }
             }
@@ -471,8 +504,8 @@ mod tests {
     #[test]
     fn every_button_answers_where_it_is_drawn() {
         let size = || Dib::new((W + 2.0 * PAD) as i32, (FULL + 2.0 * PAD) as i32).unwrap();
-        for (open, busy, login) in [(1.0, false, false), (1.0, true, false), (1.0, false, true), (0.0, false, false), (0.0, true, false)] {
-            let mut v = View { open, busy, login, birth: 1.0, ..View::default() };
+        for v2 in [false, true] { for (open, busy, login) in [(1.0, false, false), (1.0, true, false), (1.0, false, true), (0.0, false, false), (0.0, true, false)] {
+            let mut v = View { open, busy, login, v2, birth: 1.0, ..View::default() };
             if busy { v.say(Who::User, "Hallo", false); }
             v.paint(&mut size(), 1.0);
             // The cloud opens and closes the card, and the pill always has its stop button.
@@ -488,7 +521,7 @@ mod tests {
             assert!(v.grip(v.pill[0] + 8.0, v.pill[1] + 14.0) && !v.grip(v.pill[0] + v.pill[2] - 14.0, v.pill[1] + 14.0));
             assert_eq!(v.grip(PAD + 60.0, PAD + TOP + 12.0), open == 1.0);
             if open == 0.0 { assert!(v.hits.len() == 2, "a closed card has no buttons"); }
-        }
+        } }
         for keying in [false, true] {
             let mut v = View { open: 1.0, gemini: true, brain: 2, keying, has_key: true, ..View::default() };
             v.paint(&mut size(), 1.0);
@@ -562,14 +595,17 @@ mod tests {
             std::fs::write(format!("{dir}/{name}_{open}.jpg"), out.jpeg().unwrap()).unwrap();
         } }
         for (name, mut v) in [("leer_dunkel", base(true)), ("leer_hell", base(false)), ("reden", talk), ("hell", light), ("gemini_key", View { gemini: true, brain: 2, keying: true, has_key: true, ..base(true) }), ("gemini", View { gemini: true, brain: 2, mic: Mic::On, voice: true, ..base(true) }), ("guthaben", View { gemini: true, brain: 2, has_key: true, credit: Some(11.4), ..base(true) }), ("guthaben_karte", View { gemini: true, brain: 2, has_key: true, crediting: true, credit: Some(11.4), ..base(false) }), ("openai", View { brain: 1, has_key: true, model: "gpt-5.5".into(), ..base(true) }), ("openai_key", View { brain: 1, keying: true, ..base(false) }), ("openrouter_modell", View { brain: 3, modeling: true, model: "anthropic/claude-sonnet-5.6-with-a-very-long-name".into(), ..base(true) }), ("local", View { brain: 4, ..base(false) }), ("local_modell", View { brain: 4, modeling: true, ..base(true) }), ("guthaben_leer", View { gemini: true, brain: 2, has_key: true, crediting: true, ..base(true) }), ("leiste", bar(true, false, Mic::On, "")), ("leiste_hell", bar(false, true, Mic::On, "Fahr geradeaus und dann beim Baum nach links und halte dann bitte an"))] {
-            let mut d = Dib::new(((W + 2.0 * PAD) * k) as i32, ((FULL + 2.0 * PAD) * k) as i32).unwrap();
-            let t = std::time::Instant::now();
-            v.paint(&mut d, k);
-            v.paint_orb(&mut d, k, 0.25);
-            println!("{name}: {} ms", t.elapsed().as_millis());
-            // On a blue-gray desk, because the picture itself is transparent.
-            for p in d.bytes_mut().chunks_exact_mut(4) { for (i, bg) in [150u32, 120, 100].iter().enumerate() { p[i] = (p[i] as u32 + bg * (255 - p[3] as u32) / 255).min(255) as u8; } }
-            std::fs::write(format!("{dir}/{name}.jpg"), d.jpeg().unwrap()).unwrap();
+            for v2 in [false, true] {
+                v.v2 = v2;
+                let mut d = Dib::new(((W + 2.0 * PAD) * k) as i32, ((FULL + 2.0 * PAD) * k) as i32).unwrap();
+                let t = std::time::Instant::now();
+                v.paint(&mut d, k);
+                v.paint_orb(&mut d, k, 0.25);
+                println!("{name}: {} ms", t.elapsed().as_millis());
+                // On a blue-gray desk, because the picture itself is transparent.
+                for p in d.bytes_mut().chunks_exact_mut(4) { for (i, bg) in [150u32, 120, 100].iter().enumerate() { p[i] = (p[i] as u32 + bg * (255 - p[3] as u32) / 255).min(255) as u8; } }
+                std::fs::write(format!("{dir}/{name}{}.jpg", if v2 { "_v2" } else { "" }), d.jpeg().unwrap()).unwrap();
+            }
         }
     }
 }

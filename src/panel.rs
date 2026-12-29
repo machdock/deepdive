@@ -89,7 +89,8 @@ impl Panel {
     }
     fn theme(&mut self) {
         self.view.dark = !light();
-        self.glass = self.glass.take().or_else(|| Glass::new(self.still.w, self.still.h).ok());
+        // The plain look is flat: no glass.
+        self.glass = if self.view.v2 { None } else { self.glass.take().or_else(|| Glass::new(self.still.w, self.still.h).ok()) };
         self.view.glass = self.glass.is_some();
         self.veil();
         for (a, c) in COLORS.iter().zip(self.view.field_colors()) { a.store(bgr(c), SeqCst); }
@@ -774,7 +775,7 @@ pub fn open() -> R<()> {
         SendMessageW(secret, 0xD3, 3, (3 | 3 << 16) as isize);
         SetWindowLongPtrW(secret, -4, edit_proc as *const () as isize);
         let mut p = Panel {
-            h: win, k, view: { let b = std::fs::read_to_string(chosen()).ok().and_then(|t| t.trim().parse::<usize>().ok()).filter(|b| *b <= 4).unwrap_or(0); View { open: 1.0, speed: 1, lively: 0.12, brain: b, gemini: b == 2, has_key: net::of(key_of(b), net::has_key), model: maker(b).map_or(String::new(), |m| m.model()), ..View::default() } }, still: Dib::new(w, h)?, frame: Dib::new(w, h)?, dirty: true, dirty_glass: false, redo: Cell::new(0), to: 1.0, flash: 0, tick: 0,
+            h: win, k, view: { let b = std::fs::read_to_string(chosen()).ok().and_then(|t| t.trim().parse::<usize>().ok()).filter(|b| *b <= 4).unwrap_or(0); View { open: 1.0, speed: 1, v2: look::v2(), lively: 0.12, brain: b, gemini: b == 2, has_key: net::of(key_of(b), net::has_key), model: maker(b).map_or(String::new(), |m| m.model()), ..View::default() } }, still: Dib::new(w, h)?, frame: Dib::new(w, h)?, dirty: true, dirty_glass: false, redo: Cell::new(0), to: 1.0, flash: 0, tick: 0,
             glass: None, next: 0, away, shown: 0, cost: [0; 3],
             host, input, mouth: Mouth::new(), ears: None, unsaid: String::new(), aloud: false, watch: (0, 0), woke: 0, sight: vec![], subs: None, cut: 0, agent: None, run: 0, hidden: false, said: false, halt: 0, secret, since: 0, alive: 0, back: false, cap: 0, front: null_mut(),
         };

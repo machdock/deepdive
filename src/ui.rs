@@ -307,7 +307,7 @@ fn pill(w: &mut Wins) {
     let Ok(mut d) = Dib::new(bw, bh) else { return };
     let c = d.canvas();
     c.clear(0);
-    look::badge(&c, bw as f32 / 2.0, 10.0, text, guard::GEMINI.load(SeqCst) as usize, if stopped || s >= 2 { 0.15 } else { 1.0 }, (w.tick % 40) as f32 / 40.0, s == 1 && !stopped, 1.0);
+    look::badge(&c, bw as f32 / 2.0, 10.0, text, guard::GEMINI.load(SeqCst) as usize, if stopped || s >= 2 { 0.15 } else { 1.0 }, (w.tick % 40) as f32 / 40.0, s == 1 && !stopped, 1.0, look::v2());
     drop(c);
     show(w.pill, &d, x, y);
 }
@@ -348,7 +348,7 @@ fn question(w: &mut Wins) {
     c.clear(0);
     c.fill(0xFC1E1E20, [4.0, 4.0, width - 8.0, hh - 8.0], 16.0);
     c.frame(0x40FFFFFF, [4.0, 4.0, width - 8.0, hh - 8.0], 16.0, 1.0);
-    c.cloud(36.0, 34.0, 13.0, look::TINTS[guard::GEMINI.load(SeqCst) as usize], 1.0, 0.3);
+    if look::v2() { c.orb(36.0, 34.0, 15.0, look::TINTS[guard::GEMINI.load(SeqCst) as usize], 0.3, 0.3) } else { c.cloud(36.0, 34.0, 13.0, look::TINTS[guard::GEMINI.load(SeqCst) as usize], 1.0, 0.3) }
     c.text(0xFFFFFFFF, [56.0, 21.0, width - 80.0, 30.0], 18.0, true, &a.title);
     c.text(0xFFD5DBE2, [26.0, 60.0, width - 52.0, need + 6.0], 15.0, false, &a.body);
     let n = a.buttons.len() as f32;
@@ -356,10 +356,11 @@ fn question(w: &mut Wins) {
     w.hits.clear();
     for (i, b) in a.buttons.iter().enumerate() {
         let r = [26.0 + i as f32 * (bw + 10.0), hh - 68.0, bw, 42.0];
-        c.fill(if i == 0 { 0xFF0A6FE8 } else { 0xFF48484C }, r, 10.0);
+        let v2 = look::v2();
+        c.fill(if !v2 { if i == 0 { 0xFF0A6FE8 } else { 0xFF48484C } } else if i == 0 { 0xFFF3F3F3 } else { 0xFF2C2C30 }, r, if v2 { 21.0 } else { 10.0 });
         let t = format!("{b}  (F{})", 9 + i);
         let (tw, th) = c.text(0, [0.0, 0.0, 400.0, 40.0], 14.0, true, &t);
-        c.text(0xFFFFFFFF, [r[0] + (bw - tw) / 2.0, r[1] + (42.0 - th) / 2.0, tw + 6.0, th + 2.0], 14.0, true, &t);
+        c.text(if v2 && i == 0 { 0xFF0D0D0D } else { 0xFFFFFFFF }, [r[0] + (bw - tw) / 2.0, r[1] + (42.0 - th) / 2.0, tw + 6.0, th + 2.0], 14.0, true, &t);
         w.hits.push(r);
     }
     drop(c);

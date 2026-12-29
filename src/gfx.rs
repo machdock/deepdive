@@ -151,6 +151,19 @@ impl Canvas {
         }
         shape(fill, 0.17, 0.0, 0.0);
     }
+    /// The sign of the program: a dark disc with a light rim and the pointer in it, like the dart itself. A soft glow in the brain's
+    /// color breathes around it, and two arcs run around it while something is going on.
+    pub fn orb(&self, x: f32, y: f32, r: f32, tint: [u32; 3], lively: f32, t: f32) {
+        let l = lively.clamp(0.0, 1.0);
+        let b = r * 0.74 * (1.0 + 0.025 * (t * std::f32::consts::TAU).sin() * l);
+        for i in 0..7 { self.disc(((4.0 + 9.0 * l) as u32) << 24 | tint[1] & 0xFFFFFF, x, y, b * (1.05 + 0.07 * i as f32 * (0.5 + l))); }
+        self.disc(0xFF0C0C0E, x, y, b);
+        self.ring(0xFFFFFFFF, x, y, b, r * 0.065);
+        if l > 0.5 {
+            for (k, a) in [(0.0, 0xFF000000u32), (180.0, 0x90000000)] { self.arc(a | tint[1] & 0xFFFFFF, r * 0.1, x, y, b + r * 0.2, t * 360.0 + k, 100.0); }
+        } else { self.ring((((0.25 + l) * 160.0) as u32) << 24 | tint[1] & 0xFFFFFF, x, y, b + r * 0.2, r * 0.06); }
+        self.dart(x - b * 0.3, y - b * 0.33, b * 0.72, 0xFFFFFFFF, None);
+    }
     /// The soft cloud that stands for Deepdive: six round lobes, light at the rim and deeper inside, with the pointer in its middle.
     /// `lively` goes from 0 (gray, resting) to 1 (full color), `t` runs from 0 to 1 and lets it breathe.
     pub fn cloud(&self, x: f32, y: f32, r: f32, tint: [u32; 3], lively: f32, t: f32) {

@@ -43,6 +43,7 @@ pub type R<T> = Result<T, String>;
 
 fn main() {
     unsafe { ffi::SetProcessDpiAwarenessContext(-4) }; // real pixels on scaled displays
+    look::choose();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => panel::open(),
