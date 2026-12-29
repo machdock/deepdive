@@ -1,34 +1,25 @@
-"""Puts the cloud icon into an exe: python tools/icon.py target/release/deepdive.exe Deepdive.exe"""
+"""Puts the icon into an exe: python tools/icon.py target/release/deepdive.exe Deepdive.exe"""
 import ctypes as c, shutil, struct, sys, zlib
 
 def png(n):
-    """The cloud of Deepdive, as the window draws it: six lobes, light rim, deep core, a dark pointer inside."""
-    import math
-    mix = lambda a, b, f: [a[i] + (b[i] - a[i]) * f for i in range(3)]
-    rim, mid, core, ink = (212, 238, 255), (79, 182, 255), (20, 120, 240), (11, 52, 102)
-    lobes = [(math.cos(math.radians(30 + 60 * i)) * .5, math.sin(math.radians(30 + 60 * i)) * .5) for i in range(6)]
-    def inside(u, v, s):
-        return u * u + v * v < (.6 * s) ** 2 or any((u - x * s) ** 2 + (v - y * s) ** 2 < (.44 * s) ** 2 for x, y in lobes)
+    """The sign of Deepdive, as the window draws it: a dark disc with a white rim and a white pointer inside."""
+    dark, white, b = (12, 12, 14), (255, 255, 255), .9
     dart = [(0, 0), (.92, .37), (.5, .5), (.37, .92)]
     def in_dart(u, v):
-        q = [((u + .25) / .6, (v + .28) / .6)][0]
-        sign = [(dart[(i + 1) % 4][0] - dart[i][0]) * (q[1] - dart[i][1]) - (dart[(i + 1) % 4][1] - dart[i][1]) * (q[0] - dart[i][0]) for i in range(4)]
+        q = ((u + .3 * b) / (.72 * b), (v + .33 * b) / (.72 * b))
         # The shape has a dent at the third corner, so it is two triangles.
         tri = lambda a, b, c: all(((y[0] - x[0]) * (q[1] - x[1]) - (y[1] - x[1]) * (q[0] - x[0])) >= 0 for x, y in ((a, b), (b, c), (c, a)))
         return tri(dart[0], dart[1], dart[2]) or tri(dart[0], dart[2], dart[3])
     def color(u, v):
-        if not inside(u, v, 1): return None
-        if in_dart(u, v): return ink
-        f = 0
-        for j in range(16):
-            g = j / 15
-            if inside(u, v - .13 * g, 1 - .7 * g): f = g
-        return mix(rim, mid, f / .4) if f < .4 else mix(mid, core, (f - .4) / .6)
+        d = (u * u + v * v) ** .5
+        if d > b + .05: return None
+        if d > b - .05 or in_dart(u, v): return white
+        return dark
     rows, m = bytearray(), 3
     for y in range(n):
         rows.append(0)
         for x in range(n):
-            got = [color(((x + (i + .5) / m) / n * 2 - 1) / .92, ((y + (j + .5) / m) / n * 2 - 1.04) / .92) for i in range(m) for j in range(m)]
+            got = [color((x + (i + .5) / m) / n * 2 - 1, (y + (j + .5) / m) / n * 2 - 1) for i in range(m) for j in range(m)]
             hit = [g for g in got if g]
             rows += bytes(int(sum(g[k] for g in hit) / len(hit)) if hit else 0 for k in range(3)) + bytes([255 * len(hit) // len(got)])
     part = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))

@@ -1,6 +1,6 @@
 [package]
 name = "deepdive"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "An AI sees your Windows screen and works mouse and keyboard for you, with you always in charge"
 license = "MIT"
